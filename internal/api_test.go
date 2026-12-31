@@ -4,7 +4,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/go-jose/go-jose/v4/jwt"
@@ -37,7 +37,7 @@ func TestItems(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set FULLA_TEST_POSTGRES_URL to a migrated test database")
 	}
-	db, err := sql.Open("pgx", dsn)
+	db, err := open(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,4 +126,24 @@ func TestItems(t *testing.T) {
 	call("a", "GET", "", "", 404)
 	call("a", "PUT", create, first, 204)
 	call("a", "DELETE", tag, "", 409)
+}
+
+func TestSilentDatabaseFails(t *testing.T) {
+	dsn := os.Getenv("FULLA_TEST_POSTGRES_URL")
+	if dsn == "" {
+		t.Skip("set FULLA_TEST_POSTGRES_URL to a migrated test database")
+	}
+	db, err := open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var idle string
+	if err := db.QueryRow("SHOW idle_in_transaction_session_timeout").Scan(&idle); err != nil || idle != "3s" {
+		t.Fatalf("idle timeout %q: %v", idle, err)
+	}
+	start := time.Now()
+	if _, err := db.Exec("SELECT pg_sleep(15)"); err == nil || time.Since(start) > silence+3*time.Second {
+		t.Fatal("waited past the limit", time.Since(start), err)
+	}
 }

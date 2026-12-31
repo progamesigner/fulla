@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,7 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -127,9 +125,9 @@ func serve(ctx context.Context, c config) error {
 	if err != nil {
 		return err
 	}
-	db, err := sql.Open("pgx", c.DatabaseURL)
+	db, err := open(c.DatabaseURL)
 	if err != nil {
-		return errors.New("invalid database configuration")
+		return err
 	}
 	defer db.Close()
 	server := http.Server{

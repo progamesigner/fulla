@@ -5,9 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
+	"os"
+	"time"
 
 	. "github.com/go-jet/jet/v2/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
 
 	. "github.com/progamesigner/fulla/internal/db/fulla/public/table"
 )
@@ -25,6 +30,44 @@ func (v version) tag() string { return fmt.Sprintf(`"%d-%d"`, v.id, v.number) }
 
 func active(tenant string) BoolExpression {
 	return Item.Tenant.EQ(String(tenant)).AND(Item.RemovedAt.IS_NULL())
+}
+
+const silence = 5 * time.Second // a request has 15s and may meet two dead connections
+
+// silentConn fails when PostgreSQL stays silent; a long reply keeps it alive.
+type silentConn struct{ net.Conn }
+
+func (c silentConn) Read(b []byte) (int, error) {
+	_ = c.SetReadDeadline(time.Now().Add(silence))
+	n, err := c.Conn.Read(b)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		_ = c.Close() // pgx may read again, which would start another wait
+	}
+	return n, err
+}
+
+func (c silentConn) Write(b []byte) (int, error) {
+	_ = c.SetWriteDeadline(time.Now().Add(silence))
+	return c.Conn.Write(b)
+}
+
+func open(dsn string) (*sql.DB, error) {
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, errors.New("invalid database configuration")
+	}
+	// A replica that vanishes inside a transaction must not keep its item locks.
+	if _, ok := cfg.RuntimeParams["idle_in_transaction_session_timeout"]; !ok {
+		cfg.RuntimeParams["idle_in_transaction_session_timeout"] = "3s"
+	}
+	cfg.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := (&net.Dialer{Timeout: silence}).DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return silentConn{c}, nil
+	}
+	return stdlib.OpenDB(*cfg), nil
 }
 
 func list(ctx context.Context, db *sql.DB, tenant string) ([]string, error) {
