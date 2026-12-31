@@ -1,0 +1,11 @@
+url: https://fulla.example.org
+# ca_file: /tls/ca.crt
+
+# Only serve needs these settings.
+listen: ":8443"
+tls:
+  cert_file: /tls/tls.crt
+  key_file: /tls/tls.key
+database_url: ${FULLA_DATABASE_URL}
+issuer: https://lofn.example.org
+private_key: ${FULLA_PRIVATE_KEY}
