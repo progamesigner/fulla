@@ -27,9 +27,23 @@ func TestConfig(t *testing.T) {
 		if err := os.WriteFile("fulla.yaml", []byte(input), 0600); err != nil {
 			t.Fatal(err)
 		}
-		_, err := load()
+		_, err := load(true)
 		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || !strings.HasPrefix(err.Error(), "fulla.yaml: ")) {
 			t.Errorf("%q: %v", input, err)
 		}
+	}
+	for _, name := range []string{"FULLA_DATABASE_URL", "FULLA_PRIVATE_KEY"} {
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile("fulla.yaml", example, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := load(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := load(true); err == nil {
+		t.Fatal("accepted missing server variables")
 	}
 }

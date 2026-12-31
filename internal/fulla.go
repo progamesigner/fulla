@@ -37,7 +37,7 @@ type config struct {
 
 var variable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}`)
 
-func load() (config, error) {
+func load(server bool) (config, error) {
 	var c config
 	path := os.Getenv("FULLA_CONFIG_FILE")
 	if path == "" {
@@ -62,7 +62,11 @@ func load() (config, error) {
 	if d.Decode(new(any)) != io.EOF {
 		return c, fmt.Errorf("%s: expected one YAML document", path)
 	}
-	for _, v := range []*string{&c.URL, &c.CAFile, &c.Listen, &c.TLS.CertFile, &c.TLS.KeyFile, &c.DatabaseURL, &c.Issuer, &c.PrivateKey} {
+	fields := []*string{&c.URL, &c.CAFile}
+	if server {
+		fields = append(fields, &c.Listen, &c.TLS.CertFile, &c.TLS.KeyFile, &c.DatabaseURL, &c.Issuer, &c.PrivateKey)
+	}
+	for _, v := range fields {
 		*v = variable.ReplaceAllStringFunc(*v, func(s string) string {
 			name := s[2 : len(s)-1]
 			value, ok := os.LookupEnv(name)
@@ -101,7 +105,7 @@ func Run(args []string, version string) error {
 		_, err := fmt.Println(version)
 		return err
 	}
-	c, err := load()
+	c, err := load(args[0] == "serve")
 	if err != nil {
 		return err
 	}
