@@ -14,9 +14,10 @@ fulla version
 ```
 
 Create `fulla.yaml` in the working directory or set `FULLA_CONFIG_FILE` to
-its path. Clients need just one line.
+its path. Clients need just two lines.
 
 ```yaml
+version: 1
 url: https://fulla.example.org
 ```
 

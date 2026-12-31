@@ -1,6 +1,8 @@
 package fulla
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -20,10 +22,11 @@ import (
 )
 
 type config struct {
-	URL    string
-	Listen string
-	CAFile string `yaml:"ca_file"`
-	TLS    struct {
+	Version string
+	URL     string
+	Listen  string
+	CAFile  string `yaml:"ca_file"`
+	TLS     struct {
 		CertFile string `yaml:"cert_file"`
 		KeyFile  string `yaml:"key_file"`
 	}
@@ -40,15 +43,24 @@ func load() (config, error) {
 	if path == "" {
 		path = "fulla.yaml"
 	}
-	f, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return c, err
 	}
-	defer f.Close()
-	d := yaml.NewDecoder(f)
+	var head struct{ Version string }
+	if err := yaml.Unmarshal(data, &head); err != nil {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	if head.Version != "1" {
+		return c, fmt.Errorf("%s: unsupported config version %s; expected 1", path, cmp.Or(head.Version, "(none)"))
+	}
+	d := yaml.NewDecoder(bytes.NewReader(data))
 	d.KnownFields(true)
-	if d.Decode(&c) != nil || d.Decode(new(any)) != io.EOF {
-		return c, errors.New("invalid Fulla configuration")
+	if err := d.Decode(&c); err != nil {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	if d.Decode(new(any)) != io.EOF {
+		return c, fmt.Errorf("%s: expected one YAML document", path)
 	}
 	for _, v := range []*string{&c.URL, &c.CAFile, &c.Listen, &c.TLS.CertFile, &c.TLS.KeyFile, &c.DatabaseURL, &c.Issuer, &c.PrivateKey} {
 		*v = variable.ReplaceAllStringFunc(*v, func(s string) string {

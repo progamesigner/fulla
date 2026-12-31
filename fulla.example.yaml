@@ -1,3 +1,4 @@
+version: 1
 url: https://fulla.example.org
 # ca_file: /tls/ca.crt
 
