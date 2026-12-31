@@ -18,11 +18,10 @@ func TestConfig(t *testing.T) {
 	for input, want := range map[string]string{
 		string(example): "",
 		"version: 1\nurl: https://fulla.example.org": "",
-		"newer: x":                    "fulla.yaml: unsupported config version (none); expected 1",
-		"version: 2\nnewer: x":        "fulla.yaml: unsupported config version 2; expected 1",
-		"version: 1\ntypo: x":         "field typo not found",
-		"version: 1\nurl: [":          "fulla.yaml: yaml:",
-		"version: 1\n---\nversion: 1": "fulla.yaml: expected one YAML document",
+		"newer: x":             "fulla.yaml: unsupported config version (none); expected 1",
+		"version: 2\nnewer: x": "fulla.yaml: unsupported config version 2; expected 1",
+		"version: 1\ntypo: x":  "field typo not found",
+		"version: 1\nurl: [":   "fulla.yaml: yaml:",
 	} {
 		if err := os.WriteFile("fulla.yaml", []byte(input), 0600); err != nil {
 			t.Fatal(err)

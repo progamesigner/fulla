@@ -32,15 +32,16 @@ Names start with a lowercase ASCII letter or digit and may contain up to
 62 more lowercase letters, digits or hyphens.
 
 ```sh
-syn seal github | fulla put github
+syn seal github < github.env | fulla put github
 fulla list
 fulla get github > github.sealed
 fulla rm github
 ```
 
 Input must be one sealed line up to 128 KiB. The 30-second timeout starts
-after `put` reads the input. If a write conflicts, check the latest file
-before retrying.
+after `put` reads the input. `put` replaces the latest version, even one that
+another machine just saved, and the CLI cannot read older versions. If a
+write conflicts, check the latest file before retrying.
 
 ## Server
 
@@ -50,6 +51,13 @@ and key paths.
 Set `FULLA_DATABASE_URL` to the PostgreSQL connection URL and `FULLA_PRIVATE_KEY`
 to the private P-256 JWK for the service registered with Lofn. Fulla expands
 `${VAR}` after parsing YAML and rejects unset variables and unknown keys.
+
+Create the key pair outside the checkout. The `-priv.json` file holds the value
+of `FULLA_PRIVATE_KEY`. Register the contents of the `-pub.json` file with Lofn.
+
+```sh
+go run github.com/go-jose/go-jose/v4/jose-util@v4.1.9 generate-key --use sig --alg ES256
+```
 
 ```sh
 DATABASE_URL="$FULLA_DATABASE_URL" go tool dbmate --migrations-dir migrations --no-dump-schema --migration-lock migrate

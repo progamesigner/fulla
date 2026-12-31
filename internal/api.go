@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const maxSize = 128 << 10
@@ -33,11 +35,20 @@ func readSealed(r io.Reader) (string, error) {
 	return s, nil
 }
 
+func logDatabase(msg string, err error) {
+	// pgx may include part of a malformed password in parse errors.
+	if _, ok := errors.AsType[*pgconn.ParseConfigError](err); ok {
+		err = errors.New("cannot parse database_url")
+	}
+	slog.Error(msg, "error", err)
+}
+
 func handler(db *sql.DB, l lofn) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
-		if db.PingContext(r.Context()) != nil {
+		if err := db.PingContext(r.Context()); err != nil {
+			logDatabase("ping database", err)
 			w.WriteHeader(503)
 		}
 	})
@@ -54,7 +65,7 @@ func handler(db *sql.DB, l lofn) http.Handler {
 		if name == "" {
 			names, err := list(ctx, db, m.Tenant)
 			if err != nil {
-				slog.Error("list items", "error", err)
+				logDatabase("list items", err)
 				w.WriteHeader(500)
 				return
 			}
@@ -74,7 +85,7 @@ func handler(db *sql.DB, l lofn) http.Handler {
 				return
 			}
 			if err != nil {
-				slog.Error("get item", "error", err)
+				logDatabase("get item", err)
 				w.WriteHeader(500)
 				return
 			}
@@ -101,7 +112,7 @@ func handler(db *sql.DB, l lofn) http.Handler {
 		case errors.Is(err, conflict):
 			w.WriteHeader(409)
 		case err != nil:
-			slog.Error("write item", "error", err)
+			logDatabase("write item", err)
 			w.WriteHeader(500)
 		default:
 			w.WriteHeader(204)

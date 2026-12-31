@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -59,9 +58,6 @@ func load(server bool) (config, error) {
 	if err := d.Decode(&c); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
 	}
-	if d.Decode(new(any)) != io.EOF {
-		return c, fmt.Errorf("%s: expected one YAML document", path)
-	}
 	fields := []*string{&c.URL, &c.CAFile}
 	if server {
 		fields = append(fields, &c.Listen, &c.TLS.CertFile, &c.TLS.KeyFile, &c.DatabaseURL, &c.Issuer, &c.PrivateKey)
@@ -90,6 +86,9 @@ func Run(args []string, version string) error {
 		return usage
 	}
 	switch args[0] {
+	case "--help":
+		_, err := fmt.Println(usage)
+		return err
 	case "put", "get", "rm":
 		if len(args) != 2 || !validName.MatchString(args[1]) {
 			return usage

@@ -75,7 +75,7 @@ func client(ctx context.Context, c config, args []string) error {
 		if head.StatusCode == 404 && args[0] == "put" {
 			tag = `"0"`
 		} else if head.StatusCode != 200 || tag == "" {
-			return errors.New(head.Status)
+			return statusError(head)
 		}
 		method = "DELETE"
 		if args[0] == "put" {
@@ -91,8 +91,15 @@ func client(ctx context.Context, c config, args []string) error {
 		return errors.New("item changed, check the current version before retrying")
 	}
 	if resp.StatusCode/100 != 2 {
-		return errors.New(resp.Status)
+		return statusError(resp)
 	}
 	_, err = io.Copy(os.Stdout, resp.Body)
 	return err
+}
+
+func statusError(resp *http.Response) error {
+	if resp.StatusCode == 401 || resp.StatusCode == 403 {
+		return fmt.Errorf("%s: check this machine and its services in Lofn", resp.Status)
+	}
+	return errors.New(resp.Status)
 }
