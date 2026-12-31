@@ -6,7 +6,10 @@ history and frees the name for reuse.
 
 ## CLI
 
-Build with Go 1.27.5 and put the binary on your PATH.
+Download the [release binary](https://github.com/progamesigner/fulla/releases)
+for Linux or macOS (amd64 or arm64) or Windows (amd64). On Linux and macOS,
+rename it to `fulla` and run `chmod +x fulla`. On Windows, rename it to
+`fulla.exe`. Put it on PATH. You can also build it with Go 1.27.5.
 
 ```sh
 go build -ldflags "-X main.version=v$(cat VERSION)" ./cmd/fulla
