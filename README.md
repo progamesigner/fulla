@@ -43,6 +43,9 @@ after `put` reads the input. `put` replaces the latest version, even one that
 another machine just saved, and the CLI cannot read older versions. If a
 write conflicts, check the latest file before retrying.
 
+To open these files with `syn run`, put `fetch: [fulla, get]` in Syn's workstation
+file. Set `FULLA_CONFIG_FILE` to an absolute path so that it works in any directory.
+
 ## Server
 
 Copy `fulla.example.yaml` to `fulla.yaml`. Set the HTTPS origins without
